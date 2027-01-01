@@ -29,6 +29,7 @@ import { probeEnv, verifyDemoRuntime } from "./smoke-demo-runtime.mjs";
 import { verifyProviderRuntime } from "./smoke-provider-runtime.mjs";
 import { createPluginSmokeFixture, verifyPluginServer } from "./smoke-plugin-runtime.mjs";
 import { verifyCorePlugins } from "./smoke-core-plugins.mjs";
+import { verifyStudyServer } from "./smoke-study.mjs";
 import { verifyCompressionRuntime } from "./smoke-compression-runtime.mjs";
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
@@ -48,7 +49,7 @@ const RUNTIME = ELECTRON_MODE ? createRequire(import.meta.url)("electron") : pro
 const POLL_MS = 500;
 const BOOT_TIMEOUT_MS = 30_000;
 /** GET-only probes — the routes that exercised today's failure class. */
-const PROBES = ["/api/graph", "/api/models", "/api/settings", "/api/plugins"];
+const PROBES = ["/api/graph", "/api/models", "/api/settings", "/api/plugins", "/study"];
 
 if (!fs.existsSync(path.join(SOURCE_STANDALONE, "server.js"))) {
 	console.error("[smoke-server] .next/standalone/server.js missing — run next build first.");
@@ -193,13 +194,16 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}
+		await verifyStudyServer(url);
 		await verifyCorePlugins({ root: ROOT, standalone, dataDirectory: dataDir, url });
 		await verifyPluginServer(url, home);
 		if (BROWSER_MODE) {
 			const { verifyPluginBrowser } = await import("./smoke-plugin-browser.mjs");
 			const evidenceDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-browser-evidence-"));
 			console.log("[smoke-server] browser evidence:", evidenceDirectory);
-			await verifyPluginBrowser(url, { scratchDirectory: evidenceDirectory });
+			const evidence = await verifyPluginBrowser(url, { scratchDirectory: evidenceDirectory });
+			const { verifyStudyBrowser } = await import("./smoke-study-browser.mjs");
+			await verifyStudyBrowser(url, { executablePath: evidence.executablePath });
 		}
 	} catch (err) {
 		failed = err;
