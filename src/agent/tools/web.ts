@@ -51,15 +51,45 @@ function truncate(text: string): string {
 	return `${text.slice(0, MAX_CONTENT_CHARS)}\n\n[Truncated at ${MAX_CONTENT_CHARS} characters]`;
 }
 
+/** Bound the decoded response stream, not just its advertised length.
+ * A chunked or compressed response can exceed Content-Length or omit it.
+ * Cancel on every exit so rejected pages do not keep downloading. */
+async function cancelResponse(response: Response): Promise<void> {
+	await response.body?.cancel().catch(() => undefined);
+}
+
+async function readResponseText(response: Response): Promise<string> {
+	if (Number(response.headers.get("content-length")) > MAX_RESPONSE_BYTES) {
+		await cancelResponse(response);
+		throw new Error("Response too large");
+	}
+	const reader = response.body?.getReader();
+	if (!reader) return "";
+	const decoder = new TextDecoder();
+	let bytes = 0, text = "";
+	try {
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) return text + decoder.decode();
+			bytes += value.byteLength;
+			if (bytes > MAX_RESPONSE_BYTES) throw new Error("Response too large");
+			text += decoder.decode(value, { stream: true });
+		}
+	} finally {
+		await reader.cancel().catch(() => undefined);
+		reader.releaseLock();
+	}
+}
+
 /** Jina Reader fallback for JS-rendered pages (no deps — plain fetch). */
-async function fetchViaJina(url: string): Promise<string | null> {
+async function fetchViaJina(url: string, signal: AbortSignal): Promise<string | null> {
 	try {
 		const res = await fetch(`https://r.jina.ai/${url}`, {
 			headers: { Accept: "text/markdown", "X-No-Cache": "true" },
-			signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+			signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
 		});
-		if (!res.ok) return null;
-		const content = await res.text();
+		if (!res.ok) { await cancelResponse(res); return null; }
+		const content = await readResponseText(res);
 		const marker = "Markdown Content:";
 		const start = content.indexOf(marker);
 		if (start < 0) return null;
@@ -80,7 +110,7 @@ function htmlToMarkdown(html: string): { title: string; content: string } | null
 	return { title: article.title ?? "", content: markdown };
 }
 
-async function fetchAndExtract(url: string, assertCurrent?: () => void): Promise<string> {
+async function fetchAndExtract(url: string, signal: AbortSignal, assertCurrent?: () => void): Promise<string> {
 	assertCurrent?.();
 	const resp = await safeFetch(url, {
 		headers: {
@@ -88,9 +118,12 @@ async function fetchAndExtract(url: string, assertCurrent?: () => void): Promise
 			Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 			"Accept-Language": "en-US,en;q=0.9",
 		},
-		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+		signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]),
 	});
-	if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+	if (!resp.ok) {
+		await cancelResponse(resp);
+		throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+	}
 
 	// Final URL after redirects + status — the researcher's only way to
 	// tell a real page from a 200-served error body (owner-reported
@@ -101,15 +134,14 @@ async function fetchAndExtract(url: string, assertCurrent?: () => void): Promise
 	if (contentType.includes("application/pdf")) {
 		// Pointer, not dead-end (researcher PDF wave, 2026-10-07): the
 		// researcher's web_fetch_pdf tool downloads + triages PDFs.
+		await cancelResponse(resp);
 		return `web_fetch: this URL is a PDF document — call web_fetch_pdf on it to download and read it.`;
 	}
 	if (/image\/|audio\/|video\/|zip|octet-stream/.test(contentType)) {
+		await cancelResponse(resp);
 		throw new Error(`Unsupported content type: ${contentType.split(";")[0]}`);
 	}
-	const length = Number(resp.headers.get("content-length") ?? 0);
-	if (length > MAX_RESPONSE_BYTES) throw new Error("Response too large");
-
-	const text = await resp.text();
+	const text = await readResponseText(resp);
 	if (!contentType.includes("html")) return `${sourceLine}\n\n${truncate(text)}`; // plain text / markdown / code
 
 	const extracted = htmlToMarkdown(text);
@@ -119,7 +151,8 @@ async function fetchAndExtract(url: string, assertCurrent?: () => void): Promise
 	}
 	// Readability failed — likely JS-rendered. Try Jina Reader.
 	assertCurrent?.();
-	const jina = await fetchViaJina(url);
+	signal.throwIfAborted();
+	const jina = await fetchViaJina(url, signal);
 	if (jina) return truncate(jina);
 	throw new Error("Could not extract readable content (the page may be JavaScript-rendered)");
 }
@@ -170,7 +203,7 @@ export function createWebTools(search: () => SearchProvider | null, assertCurren
 				"Fetch a web page and extract its readable content as markdown (Readability). " +
 				"Handles HTML pages and plain text; JS-rendered pages fall back to a reader service.",
 			parameters: webFetchInput,
-			execute: serverExecute("web_fetch", webFetchInput, async ({ url }): Promise<string> => {
+			execute: serverExecute("web_fetch", webFetchInput, async ({ url }, { signal }): Promise<string> => {
 				try {
 					const parsed = new URL(url);
 					// URL.protocol carries a TRAILING COLON ("https:", WHATWG) — the
@@ -183,7 +216,7 @@ export function createWebTools(search: () => SearchProvider | null, assertCurren
 					return `web_fetch failed: invalid URL "${url}"`;
 				}
 				try {
-					return await fetchAndExtract(url, assertCurrent);
+					return await fetchAndExtract(url, signal, assertCurrent);
 				} catch (err) {
 					return `web_fetch failed for ${url}: ${err instanceof Error ? err.message : String(err)}`;
 				}
