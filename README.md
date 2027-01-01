@@ -20,7 +20,8 @@ Open [Study](http://localhost:3000/study) and choose **Try sample notes** → **
 
 ## Study from your notes
 
-1. **Import.** Paste text or load a Markdown or text file of up to 100 KB. Give each concept a unique heading and put the reference answer beneath it. The source name and heading identify a card, ignoring letter case and extra spaces. Reimporting updates its reference and preserves history. Renaming a heading creates a card. Omitted headings remain in your collection.
+1. **Import.** Paste text or load a Markdown or text file of up to 100 KB. Give each concept a unique heading and put the reference answer beneath it. The importer skips YAML frontmatter and text before the first heading. Code examples stay with their section. For plain text without headings, use the first line as the title.
+   The source name and heading identify a card, ignoring letter case and extra spaces. Reimporting updates its reference and preserves history. Renaming a heading creates a card. Omitted headings remain in your collection.
 2. **Recall.** Explain the concept before checking your notes. Independent recall when due advances one level, with intervals of 1, 3, 7, 14 and 30 days. Early practice earns no extra level. A miss drops one level. Guided practice keeps your level. Both schedule another try after 10 minutes by default. Change the retry time on each card before rating it.
 3. **Correct mistakes.** Write down what confused you on a miss. Explain your correction on a later independent review when due to clear it. Levels reflect your own ratings.
 

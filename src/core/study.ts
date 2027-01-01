@@ -1,3 +1,5 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
+
 export const stages = [
 	["Decide", "What problem will you solve, and for whom?"],
 	["Plan", "List your steps and a test for success."],
@@ -18,9 +20,25 @@ export function studyKey(source: string, topic: string) {
 }
 
 export function studySections(text: string) {
-	return text.replace(/\r\n?/g, "\n").split(/(?=^#{1,6} +\S)/m).map(chunk => {
-		const [first = "", ...rest] = chunk.trim().split("\n");
-		return { topic: first.replace(/^#{1,6} +/, "").trim(), reference: rest.join("\n").trim() };
+	const lines = text.replace(/^\uFEFF/, "").split(/\r\n?|\n/);
+	const end = /^---[ \t]*$/.test(lines[0]!)
+		? lines.findIndex((line, i) => i > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line)) : -1;
+	const source = lines.slice(end + 1).join("\n");
+	const blocks = fromMarkdown(source).children;
+	const headings = blocks.filter(block => block.type === "heading");
+	if (!headings.length) {
+		if (blocks[0]?.type !== "paragraph") return [];
+		const [topic, ...body] = source.trim().split("\n");
+		return [{ topic: topic!.trim(), reference: body.join("\n").trim() }];
+	}
+
+	// Slice the original Markdown so examples retain their fences and indentation.
+	return headings.map((heading, i) => {
+		const first = heading.children[0];
+		const last = heading.children.at(-1);
+		const topic = first && last ? source.slice(first.position!.start.offset, last.position!.end.offset) : "";
+		const body = source.slice(heading.position!.end.offset, headings[i + 1]?.position!.start.offset);
+		return { topic: topic.trim(), reference: body.replace(/^(?:[ \t]*\n)+/, "").trimEnd() };
 	}).filter(section => section.topic);
 }
 

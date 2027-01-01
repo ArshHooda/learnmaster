@@ -6,7 +6,7 @@ export { readStudy };
 const required = z.string().trim().min(1).max(5000);
 const edit = { id: z.uuid(), revision: z.int().nonnegative() };
 const action = z.discriminatedUnion("type", [
-	z.object({ type: z.literal("import"), source: required, text: z.string().trim().min(1).max(100000),
+	z.object({ type: z.literal("import"), source: required, text: z.string().min(1).max(100000),
 		// Browser snapshot for detecting another tab's edits to the same material.
 		known: z.record(z.uuid(), z.int().nonnegative()).optional() }),
 	z.object({ type: z.literal("project"), ...edit, answer: required }),
@@ -26,7 +26,8 @@ export function updateStudy(input: unknown) {
 	const cards = readStudy();
 	if (data.type === "import") {
 		const sections = studySections(data.text);
-		if (!sections.length || sections.length > 200 || sections.some(s => s.topic.length > 250))
+		if (!sections.length) return { error: "Add a Markdown heading or a plain-text title.", status: 400 };
+		if (sections.length > 200 || sections.some(s => s.topic.length > 250))
 			return { error: "Use up to 200 headings of 250 characters each.", status: 400 };
 		const index = new Map<string, StudyCard | null>();
 		for (const card of cards) {
