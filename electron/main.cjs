@@ -47,7 +47,7 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-const PRODUCT_NAME = "LearnHarness";
+const PRODUCT_NAME = "LearnMaster";
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly "LearnHarness" in dev AND packaged. Packaged Electron would
@@ -831,7 +831,8 @@ async function main() {
 	// banner channel is live from first paint; the first check and the 24h
 	// interval fire after it below. setupAutoUpdater's contract: failures
 	// are log lines — this can never block boot.
-	setupAutoUpdater();
+	// LearnMaster has no release feed yet.
+	reportUpdateStatus("disabled");
 	// Same sender rule as lh:update:get/check. ipcMain.on has no reply channel,
 	// so an untrusted request is dropped and logged.
 	ipcMain.on("lh:update-install", (event) => {

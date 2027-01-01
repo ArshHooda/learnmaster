@@ -1030,6 +1030,7 @@ function SessionsSidebar() {
 					</Hint>
 				</div>
 
+				<Link href="/study" className="lh-no-drag mx-2 rounded-md px-2 py-2 text-sm font-semibold hover:bg-accent">LearnMaster · Study</Link>
 				{/* Core doors always lead explicit plugin sidebar placements. */}
 				<PluginSidebarActions>
 					<button

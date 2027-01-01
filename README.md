@@ -1,3 +1,29 @@
+# LearnMaster
+
+LearnMaster combines the [LearnHarness](https://github.com/amosblomqvist/learnharness) tutor, graph and desktop shell with a study desk for source-based recall and project work. This independent AGPL-3.0-only fork starts from 9c04ccc6. The original documentation below describes upstream releases. LearnMaster runs from source and has no desktop update feed.
+
+## Run locally
+
+Use Node 24 and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+npm run plugins:setup
+npm run dev
+```
+
+Open [Study](http://localhost:3000/study), choose **Try sample notes**, then **Create cards**. You can also paste notes or import a Markdown or text file. Use headings for topics and the following paragraphs for references. Each import adds new cards. Switch to Project for a four-step exercise. Save a step before switching cards, since unfinished responses are temporary.
+
+Recall works without credentials. Compare your answer with the source and rate it yourself. A miss resets your streak and asks for a misconception. Guided work caps the level at one. Both schedule another attempt in ten minutes. Independent recall when due advances one level up to five, scheduling review after 1, 3, 7, 14 or 30 days. Explain your correction to clear a misconception. Levels are self-reported practice streaks.
+
+**Draft AI lesson** opens the teaching composer with the current source, level, confusion and saved project notes. Configure models in Settings and review the draft before sending it to your provider. Tutor conversations and card ratings are separate. Study records live in study.json under the local data directory (LH_DATA_DIR or data). Use a single local server. Run focused tests with `npm run test:file -- tests/study.test.ts`.
+
+## Design references
+
+The study workflow draws on [DeepTutor](https://github.com/HKUDS/DeepTutor) for shared study context, [Open Notebook](https://github.com/lfnovo/open-notebook) for source attribution, [OpenTutor](https://github.com/zijinz456/OpenTutor) for review scheduling, and [OpenMAIC](https://github.com/THU-MAIC/OpenMAIC) for staged projects. [Jane Street](https://github.com/janestreet/agent_skills) informed diagnostic questioning, [Sigma](https://github.com/sanyuan0704/sanyuan-skills) informed counterexamples and correction prompts, and [Tutor Skills](https://github.com/RoundTable02/tutor-skills) informed Markdown study records. These are design influences. The scheduler uses fixed intervals.
+
+## Original LearnHarness documentation
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lh_banner_dark.png">

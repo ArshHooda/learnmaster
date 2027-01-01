@@ -309,6 +309,12 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 		textRef.current = v;
 		setText(v);
 	};
+	useEffect(() => {
+		if (mode !== "teach" || location.hash !== "#study") return;
+		const draft = sessionStorage.getItem("learnmaster-draft");
+		if (draft && !textRef.current) applyText(draft);
+		sessionStorage.removeItem("learnmaster-draft");
+	}, [mode]);
 	const [busy, setBusy] = useState(false);
 	const startingRef = useRef<AbortController | null>(null);
 	useLayoutEffect(() => () => startingRef.current?.abort(), []);

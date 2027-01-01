@@ -15,6 +15,7 @@
  * The storage PORT TYPES are types-only and browser-safe, hence re-exported.
  */
 
+export * from "./study.ts";
 export * from "./contracts.ts";
 export { embedLearnerImage } from "./learner-image-svg.ts";
 export * from "./ports.ts";
