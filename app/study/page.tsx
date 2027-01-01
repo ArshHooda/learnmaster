@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookOpen, GraduationCap, Plus, ArrowRight } from "lucide-react";
 import { stages, studyPrompt, type StudyCard } from "@/src/core";
+import { useProjectDraft } from "./project-draft";
 import "./study.css";
 
 const example = "# Opportunity cost\nThe value of the best alternative you give up when choosing an option.\n\n# Sunk cost\nA cost already incurred that cannot be recovered. It should not affect a forward-looking choice.";
@@ -18,41 +19,67 @@ export default function Study() {
 	const [answer, write] = useState("");
 	const [correction, explain] = useState("");
 	const [shown, reveal] = useState(false);
-	const [project, plan] = useState("");
+	const [notice, notify] = useState("");
+	const [lesson, setLesson] = useState("");
+	const [takeaway, setTakeaway] = useState("");
 	const [tab, view] = useState("Recall");
 	const queue = [...cards].sort((a,b) => a.due-b.due);
 	const due = queue.filter(c => c.due <= now);
 	const card = cards.find(c => c.id === id);
 	const stage = card && stages[card.project.length];
+	const project = useProjectDraft(card && stage ? "lm:project:" + card.id + ":" + card.project.length : "");
 
 	function open(next = "") {
-		select(next); write(""); explain(""); plan(""); reveal(false); view("Recall"); warn("");
+		select(next); write(""); explain(""); reveal(false); view("Recall"); warn(""); notify("");
+		setLesson(""); setTakeaway("");
+		if (location.search) history.replaceState(null, "", "/study");
 	}
 	useEffect(() => {
 		const timer = setInterval(() => tick(Date.now()), 15000);
 		tick(Date.now());
-		fetch("/api/study").then(r => {
+		const controller = new AbortController();
+		fetch("/api/study", { signal: controller.signal }).then(r => {
 			if (!r.ok) throw Error();
 			return r.json();
 		}).then((data: StudyCard[]) => {
+			if (controller.signal.aborted) return;
 			setCards(data);
-			select([...data].sort((a,b) => a.due-b.due)[0]?.id ?? "");
-		}).catch(() => warn("Could not load study records. Reload to try again.")).finally(() => lock(false));
-		return () => clearInterval(timer);
+			const params = new URLSearchParams(location.search);
+			const linked = data.find(c => c.id === params.get("card"));
+			const chat = params.get("lesson");
+			select(linked?.id ?? [...data].sort((a,b) => a.due-b.due)[0]?.id ?? "");
+			if (linked && chat && sessionStorage.getItem("lm:lesson:" + chat) === linked.id) {
+				if (linked.history.some(h => h.lessonId === chat)) notify("Lesson already recorded.");
+				else setLesson(chat);
+			}
+		}).catch(() => {
+			if (!controller.signal.aborted) warn("Could not load study records. Check study.json and reload.");
+		}).finally(() => { if (!controller.signal.aborted) lock(false); });
+		return () => { controller.abort(); clearInterval(timer); };
 	}, []);
 
-	async function save(type: string, rating?: string) {
-		lock(true); warn("");
+	async function save(type: "import" | "project" | "review" | "retry" | "lesson", rating?: string, retryMinutes?: number) {
+		lock(true); warn(""); notify("");
 		try {
 			const res = await fetch("/api/study", { method:"POST", headers:{"Content-Type":"application/json"},
-				body: JSON.stringify(type === "import" ? { type, source, text: notes } :
-					{ type, id, revision: card && card.history.length + card.project.length,
-						answer: type === "project" ? project : answer, correction, rating }) });
+				body: JSON.stringify(type === "import"
+					? { type, source, text: notes, known: Object.fromEntries(cards.map(c => [c.id, c.revision])) }
+					: type === "lesson"
+						? { type: "review", id, revision: card?.revision, lessonId: lesson, rating: "guided", correction: "", answer: takeaway }
+						: { type, id, revision: card?.revision, retryMinutes,
+							answer: type === "project" ? project.text : answer, correction, rating }) });
 			const result = await res.json();
 			if (!res.ok) return warn(result.error);
 			setCards(result.cards); tick(Date.now());
-			if (type === "import") { open(result.cards[cards.length].id); edit(""); label(""); }
-			if (type === "project") plan("");
+			if (type === "import") {
+				open(result.firstId); edit(""); label("");
+				notify(result.added + " added · " + result.updated + " updated · " + result.unchanged + " unchanged");
+			}
+			if (type === "lesson") {
+				setLesson(""); setTakeaway(""); view("History");
+				notify("Guided practice recorded. Review independently when due.");
+			}
+			if (type === "project") project.clear();
 			if (type === "review") open(due.find(c => c.id !== id)?.id ?? id);
 		} catch { warn("Save could not be confirmed. Reload to check your records."); }
 		finally { lock(false); }
@@ -71,9 +98,10 @@ export default function Study() {
 			</aside>
 			<section>
 			{error && <p role="alert">{error}</p>}
+			{notice && <small role="status">{notice}</small>}
 			{!card ? <>
 				<BookOpen/><h2>Turn notes into questions</h2>
-				<p>Use a Markdown heading for each concept. The text below it becomes your answer key. A topic alone works too.</p>
+				<p>Use a Markdown heading for each concept. The text below it becomes your answer key. Reusing a source and heading updates the notes and keeps your progress.</p>
 				<input aria-label="Source" placeholder="Book, chapter or source" maxLength={250} value={source} onChange={e => label(e.target.value)}/>
 				<textarea aria-label="Notes" rows={8} placeholder={example} value={notes} maxLength={100000} onChange={e => edit(e.target.value)}/>
 				<input aria-label="Load text file" type="file" accept=".md,.txt" onChange={async e => {
@@ -88,9 +116,22 @@ export default function Study() {
 			</> : <>
 				<small>{card.source} · Self-rated level {card.level}/5</small>
 				<h2>{card.topic}</h2>
+				{lesson && <article>
+					<label>What did you learn from the tutor?
+						<textarea maxLength={5000} value={takeaway} onChange={e => setTakeaway(e.target.value)}/>
+					</label>
+					<small>Guided practice keeps your level and schedules a retry in {card.retryMinutes} minutes.</small>
+					<footer><button disabled={!takeaway.trim()} onClick={() => save("lesson")}>Record guided practice</button>
+					<button onClick={() => setLesson("")}>Skip</button></footer>
+				</article>}
 				<nav>{["Recall","Project","History"].map(t => <button key={t} aria-pressed={tab === t} onClick={() => view(t)}>{t}</button>)}</nav>
 				{tab === "Recall" && <>
 					<p>{card.due > now ? "Early practice · Next review " + new Date(card.due).toLocaleString() : "Ready for review"}</p>
+					<label className="retry">Retry after a miss or help
+						<select value={card.retryMinutes} onChange={e => save("retry", undefined, Number(e.target.value))}>
+							{[...new Set([5,10,20,30,60,card.retryMinutes])].sort((a,b) => a-b).map(m => <option key={m} value={m}>{m} min</option>)}
+						</select>
+					</label>
 					<label>{card.misconception ? "Explain the idea again and give a counterexample to your earlier reasoning." : "Explain this in your own words and give a new example."}
 					<textarea rows={4} maxLength={5000} value={answer} readOnly={shown} onChange={e => write(e.target.value)}/></label>
 					{!shown ? <button className="primary" disabled={!answer.trim()} onClick={() => reveal(true)}>Check against notes</button> : <>
@@ -102,13 +143,17 @@ export default function Study() {
 				</>}
 				{tab === "Project" && <>
 					{card.project.map((entry,i) => <article key={i}><strong>{stages[i]?.[0]}</strong><p>{entry}</p></article>)}
-					{stage ? <><h3>{card.project.length+1} / 4 · {stage[0]}</h3><label>{stage[1]}<textarea value={project} maxLength={5000} onChange={e => plan(e.target.value)}/></label>
-					<button className="primary" disabled={!project.trim()} onClick={() => save("project")}>Save step</button></> : "Project complete"}
+					{stage ? <><h3>{card.project.length+1} / 4 · {stage[0]}</h3><label>{stage[1]}<textarea rows={6} value={project.text} maxLength={5000} onChange={e => project.edit(e.target.value)}/></label>
+					<small role="status">{project.status}</small>
+					<button className="primary" data-save-step disabled={!project.text.trim()} onClick={() => save("project")}>Save step</button></> : "Project complete"}
 				</>}
-				{tab === "History" && <>{!card.history.length && "No attempts yet."}{[...card.history].reverse().map(h => <article key={h.at}><small>{new Date(h.at).toLocaleString()} · {h.rating}</small><p>{h.answer}</p>{h.correction}</article>)}</>}
+				{tab === "History" && <>{!card.history.length && "No attempts yet."}{[...card.history].reverse().map(h => <article key={h.at}><small>{new Date(h.at).toLocaleString()} · {h.rating}</small><p>{h.answer}</p>{h.correction}{h.lessonId && <a className="underline" href={"/chat/" + h.lessonId}>Open lesson</a>}</article>)}</>}
 				<hr/><button onClick={() => {
-					sessionStorage.setItem("learnmaster-draft", studyPrompt(card));
-					location.assign("/chat/new#study");
+					try {
+						sessionStorage.setItem("learnmaster-card", card.id);
+						sessionStorage.setItem("learnmaster-draft", studyPrompt(card));
+						location.assign("/chat/new#study");
+					} catch { warn("Browser storage is required to open a draft lesson."); }
 				}}>Draft AI lesson <ArrowRight size={16}/></button>
 				<small>Review the notes and project details before sending to your model.</small>
 			</>}

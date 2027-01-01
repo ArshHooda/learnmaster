@@ -328,15 +328,16 @@ describe("desktop packaging policy", () => {
 		assert.equal(config.win.verifyUpdateCodeSignature, false);
 		assert.deepEqual(config.linux.target, [{ target: "AppImage" }, { target: "deb" }]);
 		assert.equal(config.linux.syncDesktopName, true);
-		assert.equal(config.publish[0].releaseType, "draft");
+		assert.equal(config.publish, null);
+		assert.equal(config.productName, "LearnMaster");
 	});
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
-		assert.equal(pkg.homepage, "https://github.com/amosblomqvist/learnharness");
-		assert.equal(pkg.desktopName, "learnharness.desktop");
+		assert.equal(pkg.homepage, "https://github.com/ArshHooda/learnmaster");
+		assert.equal(pkg.desktopName, "learnmaster.desktop");
 	});
 });
 
@@ -346,8 +347,9 @@ describe("workflow action versions", () => {
 	const yaml = require("js-yaml") as { load(source: string): GitHubWorkflow };
 
 	for (const filename of ["ci.yml", "release.yml"]) {
-		it(`${filename} uses supported Action runtimes without changing the app's Node 26`, () => {
+		it(`${filename} uses supported Action runtimes on Node 24`, () => {
 			const workflow = yaml.load(readFileSync(new URL(`../.github/workflows/${filename}`, import.meta.url), "utf8"));
+			if (filename === "release.yml") assert.equal((workflow.jobs.quality as { if?: string }).if, "github.repository == 'amosblomqvist/learnharness'");
 			const expected = ["actions/checkout@v7", "actions/setup-node@v7"];
 			if (filename === "release.yml") {
 				expected.push("actions/github-script@v9", "actions/upload-artifact@v7", "maxim-lobanov/setup-xcode@v1");
@@ -359,7 +361,7 @@ describe("workflow action versions", () => {
 					assert.ok(expected.includes(step.uses), `unexpected Action reference: ${step.uses}`);
 					observed.add(step.uses);
 					if (step.uses === "actions/setup-node@v7") {
-						assert.equal(step.with?.["node-version"], "26");
+						assert.equal(step.with?.["node-version"], "24");
 						assert.equal(step.with?.cache, "npm");
 					}
 					if (step.uses === "actions/upload-artifact@v7") {

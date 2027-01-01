@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { studyPrompt, reviewCard } from "../src/core/study.ts";
 
+const root = mkdtempSync(join(tmpdir(), "lm-test-"));
+process.env.LH_DATA_DIR = root;
+const file = join(root, "study.json");
+
 test("import, stale revisions, project handoff and review timing", async () => {
-	process.env.LH_DATA_DIR = mkdtempSync(join(tmpdir(), "lm-test-"));
 	const { updateStudy, readStudy } = await import("../src/server/study.ts");
 	assert.equal(updateStudy({ type:"import", source:"Book", text:"# A\r\nFirst\n## B\nSecond" }).status, 200);
 	const [a,b] = readStudy();
@@ -24,4 +27,55 @@ test("import, stale revisions, project handoff and review timing", async () => {
 	assert.equal(miss.level, 0);
 	assert.ok(miss.misconception);
 	assert.equal(reviewCard(miss, {...attempt, at:miss.due, correction:"A differs from B"}).misconception, "");
+});
+
+test("legacy cards migrate without losing progress, re-import updates in place, stale writes fail", async () => {
+	const { updateStudy, readStudy } = await import("../src/server/study.ts");
+	const id = crypto.randomUUID();
+	const original = { id, topic: "Café prices", source: "Class.md", reference: "Before",
+		level: 4, due: 120, project: ["Decided"], misconception: "tax", history: [
+			{ at: 1, answer: "Example", correction: "", rating: "independent" },
+		] };
+	writeFileSync(file, JSON.stringify([original]));
+	assert.equal(readStudy()[0]?.revision, 2);
+	const data = { type: "import", source: "CLASS.md", text: "# CAFE\u0301    prices\nAfter\n# New\nHello", known: { [id]: 2 } };
+	assert.equal(updateStudy(data).status, 200);
+	assert.equal(JSON.parse(readFileSync(file, "utf8")).schemaVersion, 1);
+	assert.deepEqual(readStudy()[0], { ...original, revision: 3, reference: "After", retryMinutes: 10 });
+	assert.equal(updateStudy(data).unchanged, 2);
+	assert.equal(readStudy().length, 2);
+	const snapshot = readFileSync(file, "utf8");
+	assert.equal(updateStudy({ ...data, text: "# Café prices\nOld" }).status, 409);
+	assert.equal(updateStudy({ ...data, text: "# x\nOne\n# X\nTwo" }).status, 400);
+	assert.equal(updateStudy({ type:"project", id, revision:2, answer:"stale" }).status, 409);
+	assert.equal(readFileSync(file, "utf8"), snapshot);
+});
+
+test("lapses, retry preferences and one guided attempt per session", async () => {
+	const { updateStudy, readStudy } = await import("../src/server/study.ts");
+	const data = { type:"import", source:"Biology", text:"# Cells" };
+	const id = updateStudy(data).firstId!;
+	const card = readStudy().find(c => c.id === id)!;
+	const miss = reviewCard({ ...card, level:5, retryMinutes:30 },
+		{ rating:"again", at:1000, answer:"example", correction:"mixed up" });
+	assert.equal(miss.level, 4);
+	assert.equal(miss.due, 1801000);
+	assert.equal(updateStudy({ type:"retry", id, revision:0, retryMinutes:0 }).status, 400);
+	assert.equal(updateStudy({ type:"retry", id, revision:0, retryMinutes:20 }).status, 200);
+	const lesson = { type:"review", id, revision:1, answer:"takeaway", correction:"", rating:"guided", lessonId:"chat_sample" };
+	assert.equal(updateStudy({ ...lesson, rating:"independent" }).status, 409);
+	assert.equal(updateStudy(lesson).status, 200);
+	assert.equal(updateStudy({ ...lesson, revision:2 }).status, 409);
+	const saved = readStudy().find(c => c.id === id)!;
+	assert.equal(saved.history.length, 1);
+	assert.equal(saved.due - saved.history[0]!.at, 1200000);
+});
+
+test("invalid or newer documents are never overwritten", async () => {
+	const { updateStudy } = await import("../src/server/study.ts");
+	for (const text of ['{"schemaVersion":2,"cards":[]}', "[{}]", "broken"]) {
+		writeFileSync(file, text);
+		assert.throws(() => updateStudy({ type:"import", source:"Book", text:"# Section" }));
+		assert.equal(readFileSync(file, "utf8"), text);
+	}
 });

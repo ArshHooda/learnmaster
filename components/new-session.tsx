@@ -305,6 +305,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 	 * landed via setState and may not have re-rendered yet. The send reads
 	 * the mirror; every write keeps it current. */
 	const textRef = useRef("");
+	const studyCard = useRef<string | null>(null);
 	const applyText = (v: string) => {
 		textRef.current = v;
 		setText(v);
@@ -312,7 +313,11 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 	useEffect(() => {
 		if (mode !== "teach" || location.hash !== "#study") return;
 		const draft = sessionStorage.getItem("learnmaster-draft");
-		if (draft && !textRef.current) applyText(draft);
+		if (draft && !textRef.current) {
+			studyCard.current = sessionStorage.getItem("learnmaster-card");
+			applyText(draft);
+		}
+		sessionStorage.removeItem("learnmaster-card");
 		sessionStorage.removeItem("learnmaster-draft");
 	}, [mode]);
 	const [busy, setBusy] = useState(false);
@@ -389,7 +394,13 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 			starterRef.current, JSON.stringify(catalog?.slots.strong), files, start.signal, graphPicks)
 			.then((target) => {
 				start.signal.throwIfAborted();
-				if (target) router.push(target);
+				if (target) {
+					if (studyCard.current && mode === "teach") {
+						try { sessionStorage.setItem("lm:lesson:" + target.slice("/chat/".length), studyCard.current); }
+						catch { /* Preserve the lesson even if browser storage is full. */ }
+					}
+					router.push(target);
+				}
 				else { startingRef.current = null; setBusy(false); }
 			})
 			.catch(() => {

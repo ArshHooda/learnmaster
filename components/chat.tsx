@@ -120,6 +120,7 @@ import { PluginPracticeConclusion } from "./plugin-practice-conclusion";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "@/components/practice-cards";
 import { GraphContextCard, type GraphContextData } from "@/components/graph-context-card";
 import { TopBar } from "@/components/top-bar";
+import { StudyLink } from "@/components/study-link";
 import { PluginSessionTopBarActions } from "@/components/plugin-chrome";
 import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
 import { createPluginSessionActionContext, type PluginPageActionContext, type PluginSessionViewInput } from "@/src/core";
@@ -2391,6 +2392,7 @@ export function Chat({
 							</button>
 						</Hint>
 					)}
+					{shape === "teaching" && !busy && messages.some(m => m.role === "assistant") && <StudyLink key={chatId} chatId={chatId} />}
 					<TopBarRecordingSign />
 					{/* The extraction ring (owner-locked redesign, 2026-09-24): fills
 					    with uncovered vs the chunk threshold, pulses while a run is in

@@ -239,10 +239,19 @@ describe("status observation never controls the updater", () => {
 	});
 });
 
-describe("startup, timer, trusted IPC and menu wiring", () => {
+it("LearnMaster never initializes a feed or timer on packaged startup", async () => {
+	const f = fixture();
+	await f.run("main()");
+	assert.equal(f.state().status, "disabled");
+	assert.equal(f.intervals.length, 0);
+	await f.check(true);
+	assert.equal(f.updater.checks, 0);
+});
+
+describe("startup, timer, trusted IPC and menu wiring with an injected updater", () => {
 	it("starts and retains the 24h timer without any Settings subscription, checking current preference each time", async () => {
 		const f = fixture(); f.setSettings({ general: { autoUpdate: false } });
-		await f.run("main()");
+		await f.run("setupAutoUpdater(); main()");
 		assert.equal(f.updater.checks, 0);
 		assert.equal(f.intervals.length, 1); assert.equal(f.intervals[0]!.delay, 24 * 60 * 60 * 1000);
 		f.setSettings({ general: { autoUpdate: true } }); f.intervals[0]!.callback(); await Promise.resolve();
@@ -252,14 +261,14 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("ON/default boot checks immediately and status never disables the scheduled check", async () => {
-		const f = fixture(); f.setSettings({ version: 1 }); await f.run("main()");
+		const f = fixture(); f.setSettings({ version: 1 }); await f.run("setupAutoUpdater(); main()");
 		assert.equal(f.updater.checks, 1);
 		f.run('reportUpdateStatus("downloading", "0.3.8")'); f.intervals[0]!.callback(); await Promise.resolve();
 		assert.equal(f.updater.checks, 2);
 	});
 
 	it("snapshot/manual IPC accepts only an owned main frame and snapshot reads never check", async () => {
-		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("main()");
+		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("setupAutoUpdater(); main()");
 		const sender = f.windows[0]!.webContents;
 		const event = { sender, senderFrame: sender.mainFrame };
 		const get = f.handles.get("lh:update:get")!; const check = f.handles.get("lh:update:check")!;
@@ -277,7 +286,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("restart-to-install IPC accepts only a live owned main frame at the exact app origin", async () => {
-		const f = fixture(); await f.run("main()");
+		const f = fixture(); await f.run("setupAutoUpdater(); main()");
 		const win = f.windows[0]!;
 		const sender = win.webContents;
 		const install = f.listeners.get("lh:update-install")!;
@@ -304,7 +313,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("menu restores/focuses a minimized window, opens General, and manually checks while OFF", async () => {
-		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("main()");
+		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("setupAutoUpdater(); main()");
 		const win = f.windows[0]!; win.webContents.loading = false; win.minimized = true;
 		f.menuCheck();
 		assert.equal(win.minimized, false); assert.equal(win.focused, true);
@@ -313,7 +322,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("menu reopens a window and delivers General after load; loading existing windows are covered too", async () => {
-		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("main()");
+		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("setupAutoUpdater(); main()");
 		f.windows.length = 0; f.menuCheck();
 		assert.equal(f.windows.length, 1); assert.equal(f.updater.checks, 1);
 		const win = f.windows[0]!;
@@ -325,7 +334,7 @@ describe("startup, timer, trusted IPC and menu wiring", () => {
 	});
 
 	it("menu navigation failure does not prevent its manual check", async () => {
-		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("main()");
+		const f = fixture(); f.setSettings({ general: { autoUpdate: false } }); await f.run("setupAutoUpdater(); main()");
 		f.windows[0]!.webContents.fails = true; f.windows[0]!.webContents.loading = false;
 		f.menuCheck(); assert.equal(f.updater.checks, 1);
 	});

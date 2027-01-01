@@ -827,12 +827,8 @@ async function main() {
 
 	installMenu();
 
-	// Auto-update (Wave C): wire the updater before the window so the
-	// banner channel is live from first paint; the first check and the 24h
-	// interval fire after it below. setupAutoUpdater's contract: failures
-	// are log lines — this can never block boot.
-	// LearnMaster has no release feed yet.
-	reportUpdateStatus("disabled");
+	// LearnMaster ships without a release feed or updater initialization.
+	if (!autoUpdater) reportUpdateStatus("disabled");
 	// Same sender rule as lh:update:get/check. ipcMain.on has no reply channel,
 	// so an untrusted request is dropped and logged.
 	ipcMain.on("lh:update-install", (event) => {

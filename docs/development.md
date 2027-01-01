@@ -4,7 +4,7 @@ For product setup, see [Getting started](getting-started.md). For runtime flows,
 
 ## Setup
 
-CI and release builds use **Node 26**. Use the lockfile and a compatible native build environment:
+LearnMaster CI uses **Node 24**. Desktop publishing is disabled for this fork. Use the lockfile and a compatible native build environment:
 
 ```sh
 npm ci

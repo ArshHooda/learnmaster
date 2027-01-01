@@ -1,3 +1,9 @@
+## LearnMaster code layout
+
+Next.js routes and HTTP handlers live in `app/`. Shared React screens live in `components/`, and `lib/` holds small web utilities. Keep these at the root. The shell imports browser-safe domain contracts and algorithms through `src/core`. Only server-side routes and pages can also import `src/server`, which coordinates the filesystem adapters in `src/store` and the model runtime in `src/agent`. ESLint checks these boundaries. The desktop shell lives in `electron/`.
+
+Use Node 24 (`nvm use`) and follow the [fork setup](README.md). See [fork changes](FORK_CHANGES.md) before merging upstream fixes.
+
 # Contributing to LearnHarness
 
 Bug reports, focused fixes, documentation, reviews, and testing are welcome. LearnHarness is a maintainer-led project with a deliberate core learning experience.

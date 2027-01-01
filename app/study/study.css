@@ -19,3 +19,8 @@
 .lm button:disabled {opacity:.5;cursor:default}
 .lm [role=alert] {color:var(--destructive)}
 @media(max-width:760px){.lm fieldset{grid-template-columns:100%}.lm aside{max-height:210px;overflow:auto}}
+
+.lm .retry {display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted-foreground)}
+.lm select {padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--foreground)}
+.lm article footer {margin-top:12px}
+.lm [role=status] {min-height:1.5em}
