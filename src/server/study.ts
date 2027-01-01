@@ -44,7 +44,7 @@ export function updateStudy(input: unknown) {
 			seen.add(key);
 			if (existing) {
 				if (existing.reference !== section.reference) {
-					if (data.known && data.known[existing.id] !== existing.revision) return conflict;
+					if (data.known?.[existing.id] !== existing.revision) return conflict;
 					existing.reference = section.reference;
 					existing.revision++;
 					updated++;

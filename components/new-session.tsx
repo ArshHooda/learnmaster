@@ -18,6 +18,7 @@ import { StatsBar } from "@/components/stats-bar";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
+import { bindStudyLesson, clearStudyLessonDraft, readStudyLessonDraft, storeStudyLessonDraft } from "./study-lesson-draft";
 import { SessionStarter } from "@/components/start-session";
 import type { CaptureClipboardSubmission } from "./plugin-submission-adapters";
 import type { ChatKind, ChatSettings, GraphSnapshot, PluginSessionKindId, PluginSessionShape } from "@/src/core";
@@ -89,6 +90,7 @@ export function DraftShell({
 	onChange,
 	onSend,
 	startError = false,
+	studyWarning,
 	setupCta,
 	inputRef,
 	mode = "teach",
@@ -104,6 +106,7 @@ export function DraftShell({
 	onChange: (v: string) => void;
 	onSend: (captureImages?: CaptureClipboardSubmission) => void;
 	startError?: boolean;
+	studyWarning?: string;
 	/** Draft presentation follows the chosen kind's shape. */
 	mode?: "teach" | "practice" | "free";
 	/** Whether the draft offers knowledge-graph picks: native practice, and
@@ -226,6 +229,7 @@ export function DraftShell({
 									setup={setupCta}
 								/>
 								{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
+								{studyWarning && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{studyWarning}</p>}
 								{pluginKind && !pluginKind.available ? (
 									<p role="status" data-testid="session-kind-unavailable" className="pointer-events-auto rounded-sm border border-border bg-card px-4 py-3 font-ui text-sm text-muted-foreground">
 										This kind of session needs the &ldquo;{pluginKind.pluginName}&rdquo; plugin, which is disabled or not installed.
@@ -306,19 +310,31 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 	 * the mirror; every write keeps it current. */
 	const textRef = useRef("");
 	const studyCard = useRef<string | null>(null);
+	const [studyWarning, setStudyWarning] = useState("");
 	const applyText = (v: string) => {
 		textRef.current = v;
 		setText(v);
+		if (studyCard.current && mode === "teach" && location.hash === "#study") {
+			setStudyWarning(storeStudyLessonDraft({ card: studyCard.current, text: v }) ? "" :
+				"Draft edits could not be saved in this tab. Keep this page open until you send.");
+		}
 	};
 	useEffect(() => {
-		if (mode !== "teach" || location.hash !== "#study") return;
-		const draft = sessionStorage.getItem("learnmaster-draft");
-		if (draft && !textRef.current) {
-			studyCard.current = sessionStorage.getItem("learnmaster-card");
-			applyText(draft);
+		if (mode !== "teach" || location.hash !== "#study") {
+			studyCard.current = null;
+			setStudyWarning("");
+			return;
 		}
-		sessionStorage.removeItem("learnmaster-card");
-		sessionStorage.removeItem("learnmaster-draft");
+		const draft = readStudyLessonDraft();
+		if (!draft) {
+			setStudyWarning("Study draft unavailable. Return to Study and open the lesson again.");
+			return;
+		}
+		if (!textRef.current && !studyCard.current) {
+			studyCard.current = draft.card;
+			textRef.current = draft.text;
+			setText(draft.text);
+		}
 	}, [mode]);
 	const [busy, setBusy] = useState(false);
 	const startingRef = useRef<AbortController | null>(null);
@@ -395,9 +411,9 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 			.then((target) => {
 				start.signal.throwIfAborted();
 				if (target) {
-					if (studyCard.current && mode === "teach") {
-						try { sessionStorage.setItem("lm:lesson:" + target.slice("/chat/".length), studyCard.current); }
-						catch { /* Preserve the lesson even if browser storage is full. */ }
+					if (studyCard.current && mode === "teach" && location.hash === "#study") {
+						clearStudyLessonDraft();
+						bindStudyLesson(target.slice("/chat/".length), studyCard.current);
 					}
 					router.push(target);
 				}
@@ -415,6 +431,7 @@ export function NewSession({ initialConfigured, mode = "teach", initialKind }: {
 			<DraftShell
 				busy={busy}
 				startError={startError}
+				studyWarning={studyWarning}
 				text={text}
 				onChange={applyText}
 				onSend={send}

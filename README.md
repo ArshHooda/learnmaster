@@ -27,13 +27,13 @@ Open [Study](http://localhost:3000/study) and choose **Try sample notes** → **
 
 ## Apply a concept
 
-Use **Project** to decide what to solve, make a plan, build and test, then recap. The current step autosaves as a draft in this browser. **Save step** records the answer in your study file and advances the project. Clearing browser data removes unfinished drafts.
+Use **Project** to decide what to solve, make a plan, build and test, then recap. The current step autosaves as a draft in this browser. **Save step** records the answer in your study file and advances the project. Drafts are tied to the browser origin: clearing browser data or starting the desktop app on a different local port can make unfinished drafts unavailable. Save your step before closing the desktop app.
 
 ![A saved project decision and an autosaved plan](docs/assets/study-project.png)
 
 ## Work with the tutor
 
-Choose a provider and models in Settings. You can use a [local model server](docs/custom-providers.md). **Draft AI lesson** opens an editable message with your reference, level, current confusion and completed project steps. Check what will go to your provider before sending.
+Choose a provider and models in Settings. You can use a [local model server](docs/custom-providers.md). **Draft AI lesson** opens an editable message with your reference, level, current confusion and completed project steps. Check what will go to your provider before sending. Draft text and its source-card link stay in this tab across a reload until the session is created.
 
 ![Editable lesson draft prepared from a Study card](docs/assets/study-lesson.png)
 

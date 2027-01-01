@@ -80,6 +80,8 @@ test("legacy cards migrate without losing progress, re-import updates in place, 
 	assert.equal(readStudy().length, 2);
 	const snapshot = readFileSync(file, "utf8");
 	assert.equal(updateStudy({ ...data, text: "# Café prices\nOld" }).status, 409);
+	assert.equal(updateStudy({ type: "import", source: "Class.md", text: "# Café prices\nBlind overwrite" }).status, 409);
+	assert.equal(updateStudy({ ...data, text: "# New before conflict\nTemporary\n# Café prices\nOld" }).status, 409);
 	assert.equal(updateStudy({ ...data, text: "# x\nOne\n# X\nTwo" }).status, 400);
 	assert.equal(updateStudy({ type:"project", id, revision:2, answer:"stale" }).status, 409);
 	assert.equal(readFileSync(file, "utf8"), snapshot);

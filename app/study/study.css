@@ -1,22 +1,22 @@
 .lm {height:100%;width:100%;overflow:auto;padding:clamp(24px,6vw,84px);font:16px/1.5 var(--font-sans3),sans-serif;overflow-wrap:anywhere}
 .lm>* {max-width:1020px;margin-inline:auto}
-.lm header,.lm footer,.lm nav,.lm button {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.lm header {font-weight:700}
+.lm header,.lm footer,.lm nav,.lm fieldset button {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lm header {font-weight:700;gap:12px}
 .lm header span,.lm small,.lm>p {color:var(--muted-foreground)}
 .lm h1,.lm h2 {font:normal clamp(32px,5vw,56px)/1.1 Georgia,serif;margin-block:30px 8px}
 .lm h2 {font-size:32px;margin-block:8px 18px}
 .lm fieldset {margin-top:32px;display:grid;grid-template-columns: minmax(180px,28%) minmax(0,1fr);gap:24px;align-items:start;min-width:0}
 .lm aside,.lm section {display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .lm section,.lm article {padding:clamp(16px,3vw,36px);border:1px solid var(--border);border-radius:18px;background:var(--card)}
-.lm button,.lm input,.lm textarea {border:1px solid var(--border);border-radius:10px;padding:10px 14px}
-.lm button {cursor:pointer;justify-content:center;width:fit-content;font-weight:600;font-size:15px}
+.lm fieldset button,.lm input,.lm textarea {border:1px solid var(--border);border-radius:10px;padding:10px 14px}
+.lm fieldset button {cursor:pointer;justify-content:center;width:fit-content;font-weight:600;font-size:15px}
 .lm aside button {width:100%;text-align:left;justify-content:start}
 .lm aside small,.lm input,.lm textarea {width:100%;display:block}
 .lm textarea {resize:vertical;margin-top:8px}
-.lm article,.lm button:hover,.lm button[aria-pressed=true] {background:color-mix(in srgb,#42ae92 12%,transparent);border-color:#42ae92}
+.lm article,.lm fieldset button:hover,.lm fieldset button[aria-pressed=true] {background:color-mix(in srgb,#42ae92 12%,transparent);border-color:#42ae92}
 .lm article {white-space:pre-wrap;padding:16px}
-.lm button.primary {background:#126451;color:white}
-.lm button:disabled {opacity:.5;cursor:default}
+.lm fieldset button.primary {background:#126451;color:white}
+.lm fieldset button:disabled {opacity:.5;cursor:default}
 .lm [role=alert] {color:var(--destructive)}
 @media(max-width:760px){.lm fieldset{grid-template-columns:100%}.lm aside{max-height:210px;overflow:auto}}
 
