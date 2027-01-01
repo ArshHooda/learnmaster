@@ -20,6 +20,7 @@ import { describe, it } from "node:test";
 import { PracticeDock } from "../components/practice-dock.tsx";
 import { nextProblemReady } from "../components/practice-pause.ts";
 import { DraftShell, startDraftSession } from "../components/new-session.tsx";
+import { readOpeningPrompt } from "../components/opening-prompt.ts";
 import { SessionRow } from "../components/sidebar.tsx";
 import { ConcludeCard, ProblemCard, ThinkingCard } from "../components/practice-cards.tsx";
 import { ToolPartRenderer } from "../components/plugin-renderers.tsx";
@@ -405,13 +406,26 @@ describe("the practice surface follows the session's shape", () => {
 		assert.match(native, /Pick nodes from your knowledge graph/);
 	});
 
-	it("a plugin practice draft carries its picks into the create", async () => {
+	it("a plugin practice draft carries its picks into the create", async (t) => {
+		const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+		const data = new Map<string, string>();
+		Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+			getItem: (key: string) => data.get(key) ?? null,
+			setItem: (key: string, value: string) => { data.set(key, value); },
+			removeItem: (key: string) => { data.delete(key); },
+		} });
+		t.after(() => {
+			if (originalStorage) Object.defineProperty(globalThis, "sessionStorage", originalStorage);
+			else Reflect.deleteProperty(globalThis, "sessionStorage");
+		});
 		const bodies: unknown[] = [];
-		const fetchLike = (async (_url: string, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body))); return Response.json({ id: "chat_1", title: "t" }); }) as typeof fetch;
+		const fetchLike = (async (_url: string, init?: RequestInit) => { bodies.push(JSON.parse(String(init?.body))); return Response.json({ id: `chat_${bodies.length}`, title: "t" }); }) as typeof fetch;
 		const picks = [{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }];
-		await startDraftSession("drill me", fetchLike, "lang:graph-drill", picks, undefined, undefined, undefined, undefined, true);
-		await startDraftSession("drill me", fetchLike, "lang:lesson", picks);
+		assert.equal(await startDraftSession("drill me", fetchLike, "lang:graph-drill", picks, undefined, undefined, undefined, undefined, true), "/chat/chat_1");
+		assert.equal(await startDraftSession("drill me", fetchLike, "lang:lesson", picks), "/chat/chat_2");
 		assert.deepEqual(bodies, [{ title: "drill me", kind: "lang:graph-drill", graphContext: { propositions: picks } }, { title: "drill me", kind: "lang:lesson" }]);
+		assert.equal(readOpeningPrompt("chat_1"), "drill me");
+		assert.equal(readOpeningPrompt("chat_2"), "drill me");
 	});
 
 	it("the sidebar row shows a waiting problem for a practice-shaped plugin kind", () => {
