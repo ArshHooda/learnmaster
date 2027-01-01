@@ -216,7 +216,7 @@ export function createWebTools(search: () => SearchProvider | null, assertCurren
 					return `web_fetch failed: invalid URL "${url}"`;
 				}
 				try {
-					return await fetchAndExtract(url, signal, assertCurrent);
+					return await fetchAndExtract(url, signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS), assertCurrent);
 				} catch (err) {
 					return `web_fetch failed for ${url}: ${err instanceof Error ? err.message : String(err)}`;
 				}
